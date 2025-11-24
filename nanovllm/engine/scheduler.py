@@ -20,20 +20,20 @@ class Scheduler:
 
     def add(self, seq: Sequence):
         self.waiting.append(seq)
-
+    # 调用 BlockManager: self.block_manager.allocate(seq) 为 Sequence 分配 KV Cache blocks
     def schedule(self) -> tuple[list[Sequence], bool]:
         # prefill
         scheduled_seqs = []
         num_seqs = 0
         num_batched_tokens = 0
-        while self.waiting and num_seqs < self.max_num_seqs:
+        while self.waiting and num_seqs < self.max_num_seqs: # 读取 Sequence 属性: 检查 len(seq) (token 数量) 来判断是否超过 batch token 限制
             seq = self.waiting[0]
             if num_batched_tokens + len(seq) > self.max_num_batched_tokens or not self.block_manager.can_allocate(seq):
                 break
             num_seqs += 1
-            self.block_manager.allocate(seq)
+            self.block_manager.allocate(seq) # BlockManager 会填充 seq.block_table (block ID 列表),更新 seq.num_cached_tokens (如果有 prefix caching)
             num_batched_tokens += len(seq) - seq.num_cached_tokens
-            seq.status = SequenceStatus.RUNNING
+            seq.status = SequenceStatus.RUNNING # 修改 Sequence 状态: 将 seq.status 从 WAITING 改为 RUNNING
             self.waiting.popleft()
             self.running.append(seq)
             scheduled_seqs.append(seq)
@@ -64,6 +64,10 @@ class Scheduler:
 
     def postprocess(self, seqs: list[Sequence], token_ids: list[int]) -> list[bool]:
         for seq, token_id in zip(seqs, token_ids):
+            # # 解码单个 token  
+            # token_text = self.tokenizer.decode([token_id])  
+            # print(f"[Seq {seq.seq_id}] Generated token {token_id}: '{token_text}'")
+
             seq.append_token(token_id)
             if (not seq.ignore_eos and token_id == self.eos) or seq.num_completion_tokens == seq.max_tokens:
                 seq.status = SequenceStatus.FINISHED

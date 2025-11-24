@@ -1,0 +1,68 @@
+version: '3.8'  
+  
+services:  
+  nano-vllm:  
+    build:  
+      context: .  
+      dockerfile: Dockerfile  
+    image: nano-vllm:latest  
+    container_name: nano-vllm-inference  
+      
+    # 重启策略 - 根据需要选择以下之一  
+    # restart: always           # 开机自动启动(推荐)  
+    # restart: unless-stopped # 开机自动启动,除非手动停止  
+    restart: "no"           # 不自动启动(默认)  
+    # restart: on-failure     # 仅在失败时重启  
+
+    # 使用宿主机用户 UID:GID 运行容器  
+    # user: "${UID:-1000}:${GID:-1000}"  
+      
+    # 添加端口映射 ，仅仅保留端口，适用于单 GPU，强制指定，此时不应该使用 network_mode:host， 但是建议不要使用此配置
+    # ports:  
+    #   - "2557:2557"  
+
+    # GPU 配置  
+    deploy:  
+      resources:  
+        reservations:  
+          devices:  
+            - driver: nvidia  
+              count: 1  
+              capabilities: [gpu]  
+
+    # 环境变量  
+    environment:  
+      - CUDA_VISIBLE_DEVICES=0  
+      # HuggingFace 缓存路径  
+      - HF_HOME=/cache/huggingface  
+      - HUGGINGFACE_HUB_CACHE=/cache/huggingface/hub  
+      - TRANSFORMERS_CACHE=/cache/huggingface/transformers  
+      # ModelScope 缓存路径  
+      - MODELSCOPE_CACHE=/cache/modelscope  
+      # Torch Hub 缓存路径  
+      - TORCH_HOME=/cache/torch  
+      # Python 路径  
+      - PYTHONPATH=/workspace/nano-vllm  
+      - HOME=/tmp  
+      
+    # 卷挂载 - 使用绝对路径  
+    volumes:  
+      - ${HOME}/Desktop/nano-vllm:/workspace/nano-vllm  
+      - ${HOME}/Desktop/localmodels:/models  
+      - ${HOME}/Desktop/localdatasets:/datasets  
+      - ${HOME}/Desktop/cachedatas/nanovllm:/cache  
+      - ${HOME}/.cache/huggingface:/home-cache/huggingface  
+      - ${HOME}/.cache/modelscope:/home-cache/modelscope  
+      
+    # 工作目录  
+    working_dir: /workspace/nano-vllm  
+      
+    # 保持容器运行  
+    stdin_open: true  
+    tty: true  
+      
+    # 网络配置， 适用于多 GPU，推荐这种，且兼容 port，即时不指定 port，未来部署服务也可以直接使用 port
+    network_mode: host  
+      
+    # 共享内存大小(用于多进程通信)  
+    shm_size: '8gb'

@@ -14,16 +14,16 @@ class SequenceStatus(Enum):
 class Sequence:
     block_size = 256
     counter = count()
-
+    # 这个构造函数创建一个新的推理请求对象,初始化其状态、token 内容和生成参数。
     def __init__(self, token_ids: list[int], sampling_params = SamplingParams()):
-        self.seq_id = next(Sequence.counter)
-        self.status = SequenceStatus.WAITING
+        self.seq_id = next(Sequence.counter) # 为每个序列分配一个全局唯一的 ID
+        self.status = SequenceStatus.WAITING # 将序列标记为等待处理状态 # WAITING: 新创建, 等待调度 RUNNING: 正在生成 token;  FINISHED: 生成完成
         self.token_ids = copy(token_ids)
-        self.last_token = token_ids[-1]
+        self.last_token = token_ids[-1] #  记录最后一个 token,用于后续的增量生成
         self.num_tokens = len(self.token_ids)
         self.num_prompt_tokens = len(token_ids)
-        self.num_cached_tokens = 0
-        self.block_table = []
+        self.num_cached_tokens = 0 # KV Cache 管理初始化，已缓存的 token 数量,初始为 0,在 prefix caching 时会更新
+        self.block_table = [] # KV Cache 管理初始化，存储分配的物理内存块 ID 列表,由 BlockManager 填充
         self.temperature = sampling_params.temperature
         self.max_tokens = sampling_params.max_tokens
         self.ignore_eos = sampling_params.ignore_eos
